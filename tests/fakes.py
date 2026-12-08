@@ -1,8 +1,8 @@
-class FixedNumbers:
-    """Stands in for random.Random: hands out the given numbers in order."""
+class FixedProblems:
+    """Stands in for random.Random: hands out the given (a, b) pairs in order."""
 
-    def __init__(self, *numbers):
-        self.numbers = list(numbers)
+    def __init__(self, *pairs):
+        self.pairs = list(pairs)
 
     def choice(self, _options):
-        return self.numbers.pop(0)
+        return self.pairs.pop(0)

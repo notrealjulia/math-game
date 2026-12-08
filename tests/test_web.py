@@ -5,15 +5,15 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 import pytest
-from fakes import FixedNumbers
+from fakes import FixedProblems
 
 from math_game.ui.web import answer_page, content_length, make_handler
 
 
-def submit(a, b, answer, history="", next_numbers=(4, 5)):
+def submit(a, b, answer, history="", next_pairs=((4, 8),)):
     """Submit an answer the way the browser form does; return the page as text."""
     form = {"a": [str(a)], "b": [str(b)], "answer": [str(answer)], "history": [history]}
-    return answer_page(form, FixedNumbers(*next_numbers)).decode()
+    return answer_page(form, FixedProblems(*next_pairs)).decode()
 
 
 def message(page):
@@ -31,7 +31,7 @@ def history(page):
 def test_a_correct_answer_says_correct_and_shows_the_next_problem():
     page = submit(3, 7, 21)
     assert message(page) == "correct"
-    assert problem(page) == "4 x 5 ="
+    assert problem(page) == "4 x 8 ="
 
 
 def test_a_wrong_answer_shows_the_solution():
@@ -46,31 +46,31 @@ def test_text_that_is_not_a_number_keeps_the_same_problem():
 
 
 def test_answers_are_added_to_the_history_newest_first():
-    page = submit(4, 5, 19, history="3,7,21")
-    assert history(page) == ["4 x 5 = 19 20 &#10007;", "3 x 7 = 21 &#10003;"]
+    page = submit(4, 8, 31, history="3,7,21")
+    assert history(page) == ["4 x 8 = 31 32 &#10007;", "3 x 7 = 21 &#10003;"]
 
 
 def test_the_history_keeps_the_last_twenty_answers():
-    page = submit(3, 7, 21, history=";".join(["2,2,4"] * 25))
+    page = submit(3, 7, 21, history=";".join(["2,6,12"] * 25))
     assert len(history(page)) == 20
 
 
 def test_a_tampered_problem_starts_a_new_one():
     page = submit(1, 500, 500)
-    assert problem(page) == "4 x 5 ="
+    assert problem(page) == "4 x 8 ="
     assert history(page) == []
 
 
 def test_tampered_history_entries_are_dropped():
-    page = submit(3, 7, 21, history="<script>,1,2;1,500,500;2,2,4")
-    assert history(page) == ["3 x 7 = 21 &#10003;", "2 x 2 = 4 &#10003;"]
+    page = submit(3, 7, 21, history="<script>,1,2;1,500,500;2,2,4;2,6,12")
+    assert history(page) == ["3 x 7 = 21 &#10003;", "2 x 6 = 12 &#10003;"]
     assert "<script>" not in page
 
 
 @pytest.fixture
 def server():
     """A real game server on a free port, serving 3 x 7 first."""
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(FixedNumbers(3, 7, 4, 5)))
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(FixedProblems((3, 7), (4, 8))))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{httpd.server_port}/"
     httpd.shutdown()
