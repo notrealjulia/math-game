@@ -202,9 +202,15 @@ def make_handler(rng):
     return Handler
 
 
-def run(rng, port: int = 8000) -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(rng))
-    print(f"Game running at http://127.0.0.1:{port}  (Ctrl+C to stop)")
+def server_address(environ) -> tuple[str, int]:
+    """Where to listen, from the HOST and PORT settings. Defaults to this computer only."""
+    return environ.get("HOST", "127.0.0.1"), int(environ.get("PORT", "8000"))
+
+
+def run(rng, address: tuple[str, int] = ("127.0.0.1", 8000)) -> None:
+    server = ThreadingHTTPServer(address, make_handler(rng))
+    host, port = address
+    print(f"Game running at http://{host}:{port}  (Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

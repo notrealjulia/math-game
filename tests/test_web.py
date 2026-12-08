@@ -7,7 +7,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 from fakes import FixedProblems
 
-from math_game.ui.web import answer_page, content_length, make_handler
+from math_game.ui.web import answer_page, content_length, make_handler, server_address
 
 
 def submit(a, b, answer, history="", next_pairs=((4, 8),)):
@@ -95,3 +95,16 @@ def test_posting_an_answer_shows_feedback(server):
 def test_the_request_body_length_is_checked(header, length):
     headers = {} if header is None else {"Content-Length": header}
     assert content_length(headers) == length
+
+
+def test_the_server_listens_on_this_computer_by_default():
+    assert server_address({}) == ("127.0.0.1", 8000)
+
+
+def test_the_server_address_comes_from_host_and_port_settings():
+    assert server_address({"HOST": "0.0.0.0", "PORT": "8181"}) == ("0.0.0.0", 8181)
+
+
+def test_a_port_that_is_not_a_number_stops_the_server_starting():
+    with pytest.raises(ValueError):
+        server_address({"PORT": "abc"})

@@ -3,6 +3,9 @@
 __pycache__/
 .pytest_cache/
 
+# Deploy package, rebuilt on every deploy
+app.zip
+
 # Reports written by crapper, dryer and mutator
 .metrics/
 target/
