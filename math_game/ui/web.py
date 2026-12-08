@@ -34,8 +34,9 @@ PAGE = Template("""<!doctype html>
     margin: 0;
     min-height: 100vh;
     display: grid;
-    place-items: center;
-    padding: 16px;
+    justify-items: center;
+    align-content: start;
+    padding: 48px 16px 16px;
     font-family: "Space Mono", monospace;
     color: var(--ink);
     background: linear-gradient(160deg, var(--bg-yellow), var(--bg-pink), var(--bg-orange)) fixed;
