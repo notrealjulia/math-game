@@ -1,0 +1,8 @@
+﻿# Local Python environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Reports written by crapper, dryer and mutator
+.metrics/
+target/

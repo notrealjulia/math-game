@@ -1,0 +1,97 @@
+import re
+import threading
+import urllib.parse
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import pytest
+from fakes import FixedNumbers
+
+from math_game.ui.web import answer_page, content_length, make_handler
+
+
+def submit(a, b, answer, history="", next_numbers=(4, 5)):
+    """Submit an answer the way the browser form does; return the page as text."""
+    form = {"a": [str(a)], "b": [str(b)], "answer": [str(answer)], "history": [history]}
+    return answer_page(form, FixedNumbers(*next_numbers)).decode()
+
+
+def message(page):
+    return re.search(r'role="status">(.*?)</p>', page).group(1)
+
+
+def problem(page):
+    return re.search(r'class="problem">(.*?)</p>', page).group(1)
+
+
+def history(page):
+    return [re.sub(r"<.*?>", "", item) for item in re.findall(r"<li[^>]*>(.*?)</li>", page)]
+
+
+def test_a_correct_answer_says_correct_and_shows_the_next_problem():
+    page = submit(3, 7, 21)
+    assert message(page) == "correct"
+    assert problem(page) == "4 x 5 ="
+
+
+def test_a_wrong_answer_shows_the_solution():
+    page = submit(3, 7, 20)
+    assert message(page) == "wrong, the answer is 21"
+
+
+def test_text_that_is_not_a_number_keeps_the_same_problem():
+    page = submit(3, 7, "abc")
+    assert message(page) == "Please type a whole number."
+    assert problem(page) == "3 x 7 ="
+
+
+def test_answers_are_added_to_the_history_newest_first():
+    page = submit(4, 5, 19, history="3,7,21")
+    assert history(page) == ["4 x 5 = 19 20 &#10007;", "3 x 7 = 21 &#10003;"]
+
+
+def test_the_history_keeps_the_last_twenty_answers():
+    page = submit(3, 7, 21, history=";".join(["2,2,4"] * 25))
+    assert len(history(page)) == 20
+
+
+def test_a_tampered_problem_starts_a_new_one():
+    page = submit(1, 500, 500)
+    assert problem(page) == "4 x 5 ="
+    assert history(page) == []
+
+
+def test_tampered_history_entries_are_dropped():
+    page = submit(3, 7, 21, history="<script>,1,2;1,500,500;2,2,4")
+    assert history(page) == ["3 x 7 = 21 &#10003;", "2 x 2 = 4 &#10003;"]
+    assert "<script>" not in page
+
+
+@pytest.fixture
+def server():
+    """A real game server on a free port, serving 3 x 7 first."""
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(FixedNumbers(3, 7, 4, 5)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_port}/"
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def test_the_first_page_shows_a_problem(server):
+    page = urllib.request.urlopen(server, timeout=5).read().decode()
+    assert problem(page) == "3 x 7 ="
+
+
+def test_posting_an_answer_shows_feedback(server):
+    data = urllib.parse.urlencode({"a": 3, "b": 7, "answer": 21, "history": ""}).encode()
+    page = urllib.request.urlopen(server, data, timeout=5).read().decode()
+    assert message(page) == "correct"
+
+
+@pytest.mark.parametrize(
+    "header, length",
+    [(None, 0), ("12", 12), ("abc", 0), ("-5", 0), ("99999", 4096)],
+)
+def test_the_request_body_length_is_checked(header, length):
+    headers = {} if header is None else {"Content-Length": header}
+    assert content_length(headers) == length
